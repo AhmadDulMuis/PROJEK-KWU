@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>EventHub — Lomba & Seminar</title>
+  <style>
+    /* Simple modern styling */
+    :root{
+      --bg:#f7fafc; --card:#ffffff; --muted:#6b7280; --accent:#4f46e5; --accent-2:#f59e0b;
+      --radius:12px; --shadow: 0 6px 18px rgba(15,23,42,0.08);
+      --maxw:1100px;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+    html,body{height:100%}
+    body{
+      margin:0; background:var(--bg); color:#0f172a; -webkit-font-smoothing:antialiased;
+      display:flex; align-items:flex-start; justify-content:center; padding:28px;
+    }
+    .wrap{max-width:var(--maxw); width:100%;}
+    header{display:flex; justify-content:space-between; align-items:center; gap:16px; margin-bottom:20px;}
+    h1{margin:0; font-size:26px;}
+    p.lead{margin:4px 0 0; color:var(--muted); font-size:13px;}
+    .card{background:var(--card); border-radius:var(--radius); box-shadow:var(--shadow); padding:16px; border:1px solid rgba(15,23,42,0.04);}
+    .controls{display:flex; gap:10px; align-items:center; margin-bottom:14px;}
+    input[type="text"], select, textarea, input[type="date"]{
+      padding:10px; border-radius:10px; border:1px solid rgba(15,23,42,0.08); outline:none; font-size:14px;
+      background: #fff;
+    }
+    button{cursor:pointer; border:0; padding:8px 12px; border-radius:10px; font-weight:600}
+    .btn-primary{background:var(--accent); color:white}
+    .btn-ghost{background:transparent; border:1px solid rgba(15,23,42,0.06)}
+    .grid{display:grid; grid-template-columns: 1fr 320px; gap:18px;}
+    .list{display:flex; flex-direction:column; gap:12px;}
+    .event{padding:14px; border-radius:10px; background:linear-gradient(180deg, rgba(255,255,255,0.98), rgba(250,250,250,0.98)); border:1px solid rgba(15,23,42,0.03);}
+    .meta{font-size:13px; color:var(--muted)}
+    .badges{display:flex; gap:6px; margin-left:8px; align-items:center}
+    .badge{font-size:11px; padding:6px 8px; border-radius:999px; background:#eef2ff; color:var(--accent); font-weight:700}
+    .badge.lock{background:#fff7ed; color:var(--accent-2); border:1px solid rgba(245,158,11,0.12)}
+    .row{display:flex; justify-content:space-between; align-items:center}
+    .aside .small{font-size:13px; color:var(--muted); margin-top:8px}
+    form .field{margin-bottom:8px}
+    .muted{color:var(--muted)}
+    .teaser .title{opacity:0.9}
+    /* Modal */
+    .modal-backdrop{position:fixed; inset:0; background:rgba(2,6,23,0.45); display:flex; align-items:center; justify-content:center; padding:20px; z-index:50;}
+    .modal{max-width:760px; width:100%}
+    /* responsive */
+    @media (max-width:900px){
+      .grid{grid-template-columns:1fr; }
+      .aside{order:2}
+    }
+    footer{margin-top:18px; color:var(--muted); font-size:13px; text-align:center}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>EVENTHUB</h1>
+        <p class="lead">Kumpulan lomba & seminar — national & international tersedia di Premium.</p>
+      </div>
+      <div style="text-align:right">
+        <div class="muted" id="premium-status-label">Status: Free</div>
+        <div style="margin-top:6px">
+          <button id="buy-premium" class="btn-primary">Unlock Premium — IDR 50.000</button>
+          <button id="revoke-premium" class="btn-ghost" style="display:none; margin-left:8px">Revoke</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="grid">
+      <!-- Left: main content -->
+      <section>
+        <div class="card">
+          <div class="controls">
+            <input type="text" id="search" placeholder="Cari event, organizer, deskripsi..." style="flex:1" />
+            <select id="filter-cat" title="Filter kategori">
+              <option value="all">All categories</option>
+              <option value="competition">Competitions</option>
+              <option value="seminar">Seminars</option>
+            </select>
+            <select id="filter-type" title="Tipe">
+              <option value="all">All types</option>
+              <option value="local">Local (free)</option>
+              <option value="national">National (premium)</option>
+              <option value="international">International (premium)</option>
+            </select>
+          </div>
+
+          <div id="list" class="list" aria-live="polite">
+            <!-- events injected here -->
+          </div>
+
+          <footer>
+            <span class="muted">Tip: klik "Details" untuk melihat info lengkap. Untuk non-premium, event national/international akan tampil sebagai teaser.</span>
+          </footer>
+        </div>
+      </section>
+
+      <!-- Right: aside -->
+      <aside class="aside">
+        <div class="card" style="margin-bottom:12px">
+          <h3 style="margin:0 0 8px 0">About Premium</h3>
+          <div class="small muted">Premium memberi akses penuh ke event national & international.</div>
+          <ul style="margin-top:8px; padding-left:18px; color:var(--muted); font-size:14px;">
+            <li>Full access ke listing nasional & internasional</li>
+            <li>Notifikasi early-bird (simulasi)</li>
+            <li>Harga: <strong>IDR 50.000 / 30 hari</strong></li>
+          </ul>
+        </div>
+
+        <div class="card" style="margin-bottom:12px">
+          <h3 style="margin:0 0 8px 0">Quick add event (demo admin)</h3>
+          <form id="add-event-form" onsubmit="return false;">
+            <div class="field">
+              <input id="ev-title" placeholder="Title" required style="width:100%" />
+            </div>
+            <div class="field" style="display:flex; gap:8px">
+              <select id="ev-type" required style="flex:1">
+                <option value="local">Local (free)</option>
+                <option value="national">National (premium)</option>
+                <option value="international">International (premium)</option>
+              </select>
+              <select id="ev-cat" required style="flex:1">
+                <option value="competition">Competition</option>
+                <option value="seminar">Seminar</option>
+              </select>
+            </div>
+            <div class="field">
+              <input id="ev-org" placeholder="Organizer" style="width:100%"/>
+            </div>
+            <div class="field">
+              <input id="ev-date" type="date" style="width:100%"/>
+            </div>
+            <div class="field">
+              <input id="ev-loc" placeholder="Location" style="width:100%"/>
+            </div>
+            <div class="field">
+              <textarea id="ev-desc" placeholder="Short description" rows="3" style="width:100%"></textarea>
+            </div>
+            <div style="text-align:right">
+              <button id="btn-add-event" class="btn-primary">Add Event</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <h3 style="margin:0 0 8px 0">Notes</h3>
+          <div class="small muted">
+            - Premium disimulasikan lokal (ganti logic untuk gateway nyata).<br>
+            - Data tersimpan di localStorage untuk demo.<br>
+            - Untuk produksi gunakan backend + autentikasi admin.
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Modal container -->
+  <div id="modal-root" style="display:none"></div>
+
+<script>
+/* EventHub - HTML/JS single-file
+   - localStorage keys: "eh_events_v1", "eh_premium_until_v1"
+   - All code runs client-side
+*/
+
+// --- sample events
+const SAMPLE_EVENTS = [
+  { id: 'e1', title: 'International AI Challenge', type: 'international', category:'competition', organizer:'Global AI Forum', date:'2025-12-10', location:'Online', description:'A large-scale international competition focused on AI solutions for climate change.'},
+  { id: 'e2', title: 'National Robotics Hackathon', type: 'national', category:'competition', organizer:'National Tech Council', date:'2025-11-20', location:'Jakarta, ID', description:'48-hour robotics challenge for university teams.'},
+  { id: 'e3', title: 'Local Startup Seminar', type: 'local', category:'seminar', organizer:'City Startup Hub', date:'2025-10-18', location:'Bandung, ID', description:'A practical seminar for early-stage founders.'},
+  { id: 'e4', title: 'Regional Design Contest', type: 'local', category:'competition', organizer:'Creative Commons', date:'2025-11-05', location:'Surabaya, ID', description:'Design contest aimed at high-school students.'},
+];
+
+// --- config
+const PREMIUM_PRICE = 50000; // IDR
+const STORAGE_EVENTS_KEY = 'eh_events_v1';
+const STORAGE_PREMIUM_KEY = 'eh_premium_until_v1';
+
+// --- state
+let events = loadEvents();
+let isPremium = checkPremium();
+const listEl = document.getElementById('list');
+const statusLabel = document.getElementById('premium-status-label');
+const buyBtn = document.getElementById('buy-premium');
+const revokeBtn = document.getElementById('revoke-premium');
+const searchInput = document.getElementById('search');
+const filterCat = document.getElementById('filter-cat');
+const filterType = document.getElementById('filter-type');
+const modalRoot = document.getElementById('modal-root');
+
+renderPremiumUI();
+renderList();
+
+// --- load/save functions
+function loadEvents(){
+  try{
+    const raw = localStorage.getItem(STORAGE_EVENTS_KEY);
+    if(raw) return JSON.parse(raw);
+  }catch(e){}
+  // first-time: set sample
+  localStorage.setItem(STORAGE_EVENTS_KEY, JSON.stringify(SAMPLE_EVENTS));
+  return SAMPLE_EVENTS.slice();
+}
+function saveEvents(){
+  localStorage.setItem(STORAGE_EVENTS_KEY, JSON.stringify(events));
+}
+function checkPremium(){
+  const raw = localStorage.getItem(STORAGE_PREMIUM_KEY);
+  if(!raw) return false;
+  const until = new Date(raw);
+  return until > new Date();
+}
+function setPremiumDays(days=30){
+  const now = new Date();
+  const until = new Date(now.getTime() + days * 24*60*60*1000);
+  localStorage.setItem(STORAGE_PREMIUM_KEY, until.toISOString());
+  isPremium = true;
+  renderPremiumUI();
+}
+function revokePremium(){
+  localStorage.removeItem(STORAGE_PREMIUM_KEY);
+  isPremium = false;
+  renderPremiumUI();
+}
+
+// --- UI wiring
+buyBtn.addEventListener('click', ()=>{
+  // simulate payment flow
+  if(confirm(Bayar ${formatCurrency(PREMIUM_PRICE)} untuk akses premium 30 hari? (simulasi))){
+    setPremiumDays(30);
+    alert('Terima kasih! Premium aktif selama 30 hari.');
+    renderList();
+  }
+});
+revokeBtn.addEventListener('click', ()=>{
+  if(confirm('Batalkan premium sekarang?')){
+    revokePremium();
+    renderList();
+  }
+});
+
+document.getElementById('btn-add-event').addEventListener('click', ()=>{
+  const title = document.getElementById('ev-title').value.trim();
+  const type = document.getElementById('ev-type').value;
+  const cat = document.getElementById('ev-cat').value;
+  const org = document.getElementById('ev-org').value.trim();
+  const date = document.getElementById('ev-date').value;
+  const loc = document.getElementById('ev-loc').value.trim();
+  const desc = document.getElementById('ev-desc').value.trim();
+
+  if(!title){ alert('Masukkan judul'); return; }
+  const id = 'e' + Date.now();
+  const ev = { id, title, type, category:cat, organizer: org||'Unknown', date: date||'', location: loc||'Online', description: desc||''};
+  events.unshift(ev);
+  saveEvents();
+  // clear form
+  document.getElementById('add-event-form').reset();
+  renderList();
+});
+
+searchInput.addEventListener('input', debounce(renderList, 200));
+filterCat.addEventListener('change', renderList);
+filterType.addEventListener('change', renderList);
+
+// --- render functions
+function renderPremiumUI(){
+  isPremium = checkPremium();
+  statusLabel.textContent = isPremium ? Premium aktif : 'Status: Free';
+  buyBtn.style.display = isPremium ? 'none' : 'inline-block';
+  revokeBtn.style.display = isPremium ? 'inline-block' : 'none';
+}
+
+function renderList(){
+  const q = (searchInput.value||'').toLowerCase();
+  const cat = filterCat.value;
+  const ftype = filterType.value;
+
+  // filter events: if non-premium, hide national/international but show teasers
+  let filtered = events.filter(ev=>{
+    if(cat !== 'all' && ev.category !== cat) return false;
+    if(ftype !== 'all' && ev.type !== ftype) return false;
+    if(!q) return true;
+    return (ev.title||'').toLowerCase().includes(q) || (ev.organizer||'').toLowerCase().includes(q) || (ev.description||'').toLowerCase().includes(q);
+  });
+
+  // If not premium, curated view: show all local + up to 3 teasers of premium items
+  let displayList;
+  if(isPremium){
+    displayList = filtered;
+  } else {
+    const local = filtered.filter(e=> e.type === 'local');
+    const premiumTeasers = filtered.filter(e=> e.type !== 'local').slice(0,3).map(t=> ({...t, teaser:true}));
+    displayList = [...local, ...premiumTeasers];
+  }
+
+  // render
+  listEl.innerHTML = '';
+  if(displayList.length === 0){
+    listEl.innerHTML = <div class="muted">Tidak ada event sesuai filter.</div>;
+    return;
+  }
+  displayList.forEach(ev=>{
+    const el = document.createElement('div');
+    el.className = 'event' + (ev.teaser ? ' teaser' : '');
+    el.innerHTML = `
+      <div class="row" style="align-items:flex-start">
+        <div style="flex:1">
+          <div style="display:flex; align-items:center; gap:8px">
+            <div style="font-weight:700; font-size:16px" class="title">${escapeHtml(ev.title)}</div>
+            <div class="badges">
+              <div class="badge">${ev.category}</div>
+              <div class="badge ${ev.type!=='local' ? 'lock' : ''}">${ev.type}</div>
+            </div>
+          </div>
+          <div class="meta" style="margin-top:6px">${escapeHtml(ev.organizer)} • ${ev.date || 'TBA'} • ${escapeHtml(ev.location)}</div>
+        </div>
+        <div style="margin-left:12px; text-align:right">
+          ${!ev.teaser && (ev.type!=='local' && !isPremium ? '<div style="color:#ef4444; font-weight:700; font-size:12px">Locked</div>' : '')}
+          <div style="margin-top:8px; display:flex; gap:6px; justify-content:flex-end">
+            <button class="btn-ghost" data-id="${ev.id}" data-action="details">Details</button>
+            ${(!isPremium && ev.type!=='local' && !ev.teaser) ? <button class="btn-primary" data-action="unlock">Unlock</button> : ''}
+          </div>
+        </div>
+      </div>
+      <p style="margin-top:10px; color:var(--muted)">${ev.teaser ? (escapeHtml(ev.description||'')).slice(0,80) + (ev.description ? '...' : '') : escapeHtml(ev.description||'No description')}</p>
+    `;
+    // listeners
+    el.querySelectorAll('button').forEach(btn=>{
+      btn.addEventListener('click', (e)=>{
+        const action = btn.getAttribute('data-action');
+        if(action === 'details'){
+          openDetails(ev);
+        } else if(action === 'unlock'){
+          buyBtn.click();
+        }
+      });
+    });
+
+    listEl.appendChild(el);
+  });
+}
+
+// --- details modal
+function openDetails(ev){
+  // if locked and not premium -> show locked panel
+  const locked = (ev.type !== 'local') && !isPremium;
+  modalRoot.style.display = 'block';
+  modalRoot.innerHTML = `
+    <div class="modal-backdrop" role="dialog" aria-modal="true">
+      <div class="modal card">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start">
+          <div>
+            <h2 style="margin:0">${escapeHtml(ev.title)}</h2>
+            <div class="muted" style="margin-top:6px">${escapeHtml(ev.organizer)} • ${ev.date || 'TBA'} • ${escapeHtml(ev.location)}</div>
+          </div>
+          <div>
+            <button id="close-modal" class="btn-ghost">Close</button>
+          </div>
+        </div>
+        <div style="margin-top:12px;">
+          <p style="color:var(--muted)">${locked ? 'This content is available only for premium users.' : escapeHtml(ev.description || 'No description')}</p>
+          <div style="margin-top:12px; display:flex; gap:8px; justify-content:flex-end">
+            ${locked ? <button id="modal-unlock" class="btn-primary">Unlock Premium — ${formatCurrency(PREMIUM_PRICE)}</button> : ''}
+            <button id="modal-close" class="btn-ghost">Close</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+  document.getElementById('close-modal').addEventListener('click', closeModal);
+  document.getElementById('modal-close').addEventListener('click', closeModal);
+  const unlockBtn = document.getElementById('modal-unlock');
+  if(unlockBtn){
+    unlockBtn.addEventListener('click', ()=>{
+      if(confirm(Bayar ${formatCurrency(PREMIUM_PRICE)} untuk akses premium 30 hari? (simulasi))){
+        setPremiumDays(30);
+        alert('Premium aktif. Silakan buka kembali detail jika diperlukan.');
+        closeModal();
+        renderList();
+      }
+    });
+  }
+}
+function closeModal(){
+  modalRoot.style.display = 'none';
+  modalRoot.innerHTML = '';
+}
+
+// --- helpers
+function formatCurrency(num){
+  // IDR formatting without decimal
+  return new Intl.NumberFormat('id-ID', { style:'currency', currency:'IDR', maximumFractionDigits:0 }).format(num);
+}
+function escapeHtml(s){
+  if(!s) return '';
+  return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function debounce(fn, t){
+  let to;
+  return function(...a){ clearTimeout(to); to = setTimeout(()=>fn.apply(this,a), t); }
+}
+
+// -- initial UI tweaks
+document.addEventListener('click', (e)=>{
+  // close modal if click outside card area
+  if(e.target.classList && e.target.classList.contains('modal-backdrop')){
+    closeModal();
+  }
+});
+
+// periodically update premium UI (in case expiry passes while open)
+setInterval(()=>{
+  const prev = isPremium;
+  isPremium = checkPremium();
+  if(prev !== isPremium){
+    renderPremiumUI();
+    renderList();
+  }
+}, 60 * 1000);
+
+</script>
+</body>
+</html>
